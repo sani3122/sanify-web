@@ -21,8 +21,9 @@ const els = {
   playerFormatBadge: document.getElementById("playerFormatBadge"),
   playerChannelName: document.getElementById("playerChannelName"),
   closePlayerBtn: document.getElementById("closePlayerBtn"),
-  videoContainer: document.getElementById("videoContainer"),
-  videoElement: document.getElementById("videoElement"),
+  hlsVideoElement: document.getElementById("hlsVideoElement"),
+  shakaContainer: document.getElementById("shakaContainer"),
+  shakaVideoElement: document.getElementById("shakaVideoElement"),
   playerError: document.getElementById("playerError"),
   categoryView: document.getElementById("categoryView"),
   categoryGrid: document.getElementById("categoryGrid"),
@@ -49,9 +50,6 @@ function clearPlayerError() {
   els.playerError.classList.add("hidden");
 }
 
-/**
- * Fetches the M3U playlist directly, with optional proxy fallback for CORS.
- */
 async function fetchPlaylistText() {
   const fetchDirect = async () => {
     const res = await fetch(CONFIG.PLAYLIST_URL, { cache: "no-store" });
@@ -75,9 +73,6 @@ async function fetchPlaylistText() {
   }
 }
 
-/**
- * Renders the Category screen.
- */
 function renderCategories() {
   els.categoryGrid.innerHTML = "";
   for (const cat of state.categories) {
@@ -99,9 +94,6 @@ function renderCategories() {
   }
 }
 
-/**
- * Creates a neutral SVG placeholder when no logo is available.
- */
 function createPlaceholderIcon() {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
@@ -114,9 +106,6 @@ function createPlaceholderIcon() {
   return svg;
 }
 
-/**
- * Renders the Channel grid for the currently selected category.
- */
 function renderChannels() {
   els.channelGrid.innerHTML = "";
   const category = state.categories.find((c) => c.name === state.selectedCategory);
@@ -207,9 +196,6 @@ async function closePlayer() {
   }
 }
 
-/**
- * Loads and synchronizes playlist data without full-page reloads.
- */
 async function syncPlaylist() {
   els.syncText.textContent = "Syncing...";
 
@@ -220,7 +206,6 @@ async function syncPlaylist() {
     state.channels = parsed.channels;
     state.categories = parsed.categories;
 
-    // Preserve active channel if it still exists after refresh
     if (state.selectedChannel) {
       const updated = state.channels.find(
         (c) => c.id === state.selectedChannel.id || c.name === state.selectedChannel.name
@@ -264,7 +249,12 @@ async function syncPlaylist() {
 }
 
 function bootstrap() {
-  initPlayer(els.videoElement, els.videoContainer, showPlayerError);
+  initPlayer(
+    els.hlsVideoElement,
+    els.shakaVideoElement,
+    els.shakaContainer,
+    showPlayerError
+  );
 
   els.backBtn.addEventListener("click", openHome);
   els.refreshBtn.addEventListener("click", syncPlaylist);
