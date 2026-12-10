@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Live IPTV</title>
 
-  <!-- Shaka Player UI CSS -->
   <link
     rel="stylesheet"
     href="https://cdn.jsdelivr.net/npm/shaka-player@4.15.1/dist/controls.css"
@@ -31,16 +30,13 @@
   </header>
 
   <main class="container">
-    <!-- Global Status / Error Banner -->
     <div id="statusBanner" class="banner hidden" role="alert"></div>
 
-    <!-- Initial Loading Indicator -->
     <div id="loadingState" class="loading-state">
       <div class="spinner" aria-hidden="true"></div>
       <p>Fetching M3U playlist...</p>
     </div>
 
-    <!-- Video Player Section (shown when a channel is selected) -->
     <section id="playerSection" class="player-section hidden" aria-label="Video Player">
       <div class="player-header">
         <div class="now-playing">
@@ -52,31 +48,39 @@
         </button>
       </div>
 
-      <div id="videoContainer" class="video-container" data-shaka-player-container>
+      <div class="video-container">
         <video
-          id="videoElement"
-          class="video-element"
-          data-shaka-player
+          id="hlsVideoElement"
+          class="video-element hidden"
+          controls
           autoplay
           playsinline
         ></video>
+
+        <div id="shakaContainer" class="shaka-container hidden" data-shaka-player-container>
+          <video
+            id="shakaVideoElement"
+            class="video-element"
+            data-shaka-player
+            autoplay
+            playsinline
+          ></video>
+        </div>
       </div>
 
       <div id="playerError" class="player-error hidden" role="alert"></div>
     </section>
 
-    <!-- View 1: Categories Screen -->
     <section id="categoryView" class="view hidden" aria-label="Categories">
       <div id="categoryGrid" class="category-grid"></div>
     </section>
 
-    <!-- View 2: Channels Screen -->
     <section id="channelView" class="view hidden" aria-label="Channels">
       <div id="channelGrid" class="channel-grid"></div>
     </section>
   </main>
 
-  <!-- Shaka Player UI Library -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
   <script src="https://cdn.jsdelivr.net/npm/shaka-player@4.15.1/dist/shaka-player.ui.js"></script>
   <script type="module" src="./js/app.js"></script>
 </body>
