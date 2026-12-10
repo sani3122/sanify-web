@@ -49,6 +49,8 @@ function formatShakaError(err) {
     case 1001:
     case 1002:
       return "Network error loading stream. The stream may be offline or blocked by CORS.";
+    case 4000:
+      return "Unable to identify stream format (Code 4000). It may not be a valid HLS/DASH manifest.";
     case 4012:
     case 4032:
       return "Unsupported stream format or missing manifest.";
@@ -133,8 +135,16 @@ export async function playChannel(channel, onError) {
     }
   }
 
+  // Explicitly pass MIME type when URL contains .mpd or .m3u8 to prevent Code 4000
+  const lowerUrl = channel.url.toLowerCase();
+  const mimeType = lowerUrl.includes(".mpd")
+    ? "application/dash+xml"
+    : lowerUrl.includes(".m3u8")
+      ? "application/vnd.apple.mpegurl"
+      : undefined;
+
   try {
-    await shakaPlayer.load(channel.url);
+    await shakaPlayer.load(channel.url, null, mimeType);
   } catch (err) {
     onError(formatShakaError(err));
   }
