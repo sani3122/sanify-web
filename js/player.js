@@ -1,10 +1,24 @@
 let shakaPlayer = null;
 let shakaUi = null;
+let hlsInstance = null;
 
-/**
- * Initializes Shaka Player and its responsive UI overlay once.
- */
-export function initPlayer(videoElement, videoContainer, onError) {
+let els = {
+  hlsVideo: null,
+  shakaVideo: null,
+  shakaContainer: null,
+};
+
+export function initPlayer(hlsVideo, shakaVideo, shakaContainer, onError) {
+  els = { hlsVideo, shakaVideo, shakaContainer };
+
+  hlsVideo.addEventListener("error", () => {
+    if (!hlsVideo.classList.contains("hidden")) {
+      onError(
+        "HTML5 playback failed. Ensure the stream uses HTTPS and is not blocking web browsers."
+      );
+    }
+  });
+
   if (!window.shaka) {
     onError("Shaka Player failed to load from CDN.");
     return;
@@ -13,14 +27,14 @@ export function initPlayer(videoElement, videoContainer, onError) {
   window.shaka.polyfill.installAll();
 
   if (!window.shaka.Player.isBrowserSupported()) {
-    onError("Your browser does not support adaptive video playback (MSE/EME).");
+    onError("Your browser does not support adaptive MPD/DRM playback (MSE/EME).");
     return;
   }
 
   shakaPlayer = new window.shaka.Player();
-  shakaPlayer.attach(videoElement);
+  shakaPlayer.attach(shakaVideo);
 
-  shakaUi = new window.shaka.ui.Overlay(shakaPlayer, videoContainer, videoElement);
+  shakaUi = new window.shaka.ui.Overlay(shakaPlayer, shakaContainer, shakaVideo);
   shakaUi.configure({
     controlPanelElements: [
       "play_pause",
@@ -34,14 +48,10 @@ export function initPlayer(videoElement, videoContainer, onError) {
   });
 
   shakaPlayer.addEventListener("error", (event) => {
-    const err = event.detail;
-    onError(formatShakaError(err));
+    onError(formatShakaError(event.detail));
   });
 }
 
-/**
- * Translates Shaka error codes into readable messages.
- */
 function formatShakaError(err) {
   if (!err) return "Playback error occurred.";
 
@@ -50,7 +60,7 @@ function formatShakaError(err) {
     case 1002:
       return "Network error loading stream. The stream may be offline or blocked by CORS.";
     case 4000:
-      return "Unable to identify stream format (Code 4000). It may not be a valid HLS/DASH manifest.";
+      return "Unable to identify stream format (Code 4000).";
     case 4012:
     case 4032:
       return "Unsupported stream format or missing manifest.";
@@ -66,42 +76,89 @@ function formatShakaError(err) {
   }
 }
 
-/**
- * Detects stream type badge label from URL.
- */
+function shouldUseShaka(channel) {
+  const url = (channel.url || "").toLowerCase();
+  if (channel.drm) return true;
+  if (url.includes(".mpd")) return true;
+  return false;
+}
+
 export function detectStreamLabel(channel) {
   const url = (channel.url || "").toLowerCase();
   const format = url.includes(".mpd")
-    ? "DASH"
+    ? "DASH · Shaka"
     : url.includes(".m3u8")
-      ? "HLS"
-      : "LIVE";
+      ? "HLS · HTML5"
+      : "LIVE · HTML5";
   return channel.drm ? `${format} · DRM` : format;
 }
 
-/**
- * Loads a channel into Shaka Player, resetting and applying DRM dynamically.
- */
-export async function playChannel(channel, onError) {
+function resetHlsPlayer() {
+  if (hlsInstance) {
+    hlsInstance.destroy();
+    hlsInstance = null;
+  }
+  if (els.hlsVideo) {
+    els.hlsVideo.pause();
+    els.hlsVideo.removeAttribute("src");
+    els.hlsVideo.load();
+    els.hlsVideo.classList.add("hidden");
+  }
+}
+
+async function resetShakaPlayer() {
+  if (shakaPlayer) {
+    shakaPlayer.configure({
+      drm: {
+        clearKeys: {},
+        servers: {},
+      },
+    });
+    await shakaPlayer.unload();
+  }
+  if (els.shakaContainer) {
+    els.shakaContainer.classList.add("hidden");
+  }
+}
+
+function playWithHtml5Hls(url, onError) {
+  const video = els.hlsVideo;
+  video.classList.remove("hidden");
+
+  // Native HTML5 <video> HLS (Android Chrome & Safari — avoids XHR CORS)
+  if (video.canPlayType("application/vnd.apple.mpegurl")) {
+    video.src = url;
+    video.play().catch(() => {});
+    return;
+  }
+
+  // hls.js fallback for Desktop Chrome, Firefox, Edge
+  if (window.Hls && window.Hls.isSupported()) {
+    hlsInstance = new window.Hls();
+    hlsInstance.loadSource(url);
+    hlsInstance.attachMedia(video);
+    hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, () => {
+      video.play().catch(() => {});
+    });
+    hlsInstance.on(window.Hls.Events.ERROR, (_event, data) => {
+      if (data.fatal) {
+        onError("HLS playback failed. The stream may be offline or blocked by CORS.");
+      }
+    });
+    return;
+  }
+
+  onError("This browser does not support HLS playback.");
+}
+
+async function playWithShaka(channel, onError) {
   if (!shakaPlayer) {
-    onError("Video player is not initialized.");
+    onError("Shaka Player is not initialized.");
     return;
   }
 
-  if (!channel || !channel.url) {
-    onError("Channel has no valid streaming URL.");
-    return;
-  }
+  els.shakaContainer.classList.remove("hidden");
 
-  // Always clear previous channel's DRM configuration first
-  shakaPlayer.configure({
-    drm: {
-      clearKeys: {},
-      servers: {},
-    },
-  });
-
-  // Apply new channel's DRM config if present
   if (channel.drm) {
     if (channel.drm.error) {
       onError(channel.drm.error);
@@ -111,37 +168,22 @@ export async function playChannel(channel, onError) {
     if (channel.drm.type === "clearkey") {
       if (channel.drm.clearKeys) {
         shakaPlayer.configure({
-          drm: {
-            clearKeys: channel.drm.clearKeys,
-          },
+          drm: { clearKeys: channel.drm.clearKeys },
         });
       } else if (channel.drm.licenseServer) {
         shakaPlayer.configure({
-          drm: {
-            servers: {
-              "org.w3.clearkey": channel.drm.licenseServer,
-            },
-          },
+          drm: { servers: { "org.w3.clearkey": channel.drm.licenseServer } },
         });
       }
     } else if (channel.drm.licenseServer) {
       shakaPlayer.configure({
-        drm: {
-          servers: {
-            [channel.drm.type]: channel.drm.licenseServer,
-          },
-        },
+        drm: { servers: { [channel.drm.type]: channel.drm.licenseServer } },
       });
     }
   }
 
-  // Explicitly pass MIME type when URL contains .mpd or .m3u8 to prevent Code 4000
   const lowerUrl = channel.url.toLowerCase();
-  const mimeType = lowerUrl.includes(".mpd")
-    ? "application/dash+xml"
-    : lowerUrl.includes(".m3u8")
-      ? "application/vnd.apple.mpegurl"
-      : undefined;
+  const mimeType = lowerUrl.includes(".mpd") ? "application/dash+xml" : undefined;
 
   try {
     await shakaPlayer.load(channel.url, null, mimeType);
@@ -150,11 +192,23 @@ export async function playChannel(channel, onError) {
   }
 }
 
-/**
- * Unloads the active stream when closing the player.
- */
-export async function stopPlayer() {
-  if (shakaPlayer) {
-    await shakaPlayer.unload();
+export async function playChannel(channel, onError) {
+  if (!channel || !channel.url) {
+    onError("Channel has no valid streaming URL.");
+    return;
   }
+
+  resetHlsPlayer();
+  await resetShakaPlayer();
+
+  if (shouldUseShaka(channel)) {
+    await playWithShaka(channel, onError);
+  } else {
+    playWithHtml5Hls(channel.url, onError);
+  }
+}
+
+export async function stopPlayer() {
+  resetHlsPlayer();
+  await resetShakaPlayer();
 }
