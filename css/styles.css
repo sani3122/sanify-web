@@ -29,7 +29,6 @@ body {
   display: none !important;
 }
 
-/* Header */
 .topbar {
   position: sticky;
   top: 0;
@@ -90,14 +89,12 @@ body {
   background-color: var(--surface-hover);
 }
 
-/* Main Container */
 .container {
   max-width: 1280px;
   margin: 0 auto;
   padding: 1.25rem 1rem 2.5rem;
 }
 
-/* Banners & Loading */
 .banner {
   background-color: var(--danger-bg);
   border: 1px solid var(--danger);
@@ -133,7 +130,6 @@ body {
   }
 }
 
-/* Video Player */
 .player-section {
   background-color: var(--surface);
   border: 1px solid var(--border);
@@ -190,6 +186,12 @@ body {
   display: block;
 }
 
+.shaka-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
 .player-error {
   margin-top: 0.75rem;
   padding: 0.75rem 0.9rem;
@@ -200,7 +202,6 @@ body {
   font-size: 0.88rem;
 }
 
-/* Category Grid (Mobile-first) */
 .category-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -243,7 +244,6 @@ body {
   flex-shrink: 0;
 }
 
-/* Channel Grid (Mobile-first) */
 .channel-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -309,7 +309,6 @@ body {
   overflow: hidden;
 }
 
-/* Tablet */
 @media (min-width: 640px) {
   .category-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -319,7 +318,6 @@ body {
   }
 }
 
-/* Desktop */
 @media (min-width: 1024px) {
   .category-grid {
     grid-template-columns: repeat(3, 1fr);
